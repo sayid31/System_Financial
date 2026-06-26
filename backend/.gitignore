@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+*.env.local
+
+# Prisma generated client (auto-generated on `prisma generate`)
+node_modules/.prisma/
+
+# OS artifacts
+.DS_Store
+Thumbs.db

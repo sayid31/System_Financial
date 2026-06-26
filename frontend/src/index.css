@@ -1,0 +1,54 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================================
+   Base Dark Theme Defaults
+   We set these in CSS rather than on individual elements so they apply
+   globally — including to the <body> which exists outside React's root div.
+   ============================================================================ */
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-zinc-950 text-zinc-100;
+  }
+
+  /* Custom scrollbar — matches the dark theme */
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-zinc-950;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-zinc-700 rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-zinc-600;
+  }
+}
+
+/* ============================================================================
+   Utility classes not easily expressible in Tailwind alone
+   ============================================================================ */
+@layer utilities {
+  /* Subtle gradient border trick using background-clip */
+  .gradient-border {
+    position: relative;
+    background: linear-gradient(to bottom right, #27272a, #18181b);
+    border: 1px solid transparent;
+    background-clip: padding-box;
+  }
+
+  /* Number display — monospace for financial figures so digits don't jump */
+  .font-numeric {
+    font-family: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}

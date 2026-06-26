@@ -1,0 +1,77 @@
+# =============================================================================
+# docker-compose.yml
+# =============================================================================
+# ARCHITECTURE DECISION: We use Docker to containerize the database only in
+# development. This gives us:
+#   1. Zero "works on my machine" issues — every dev runs the same Postgres version
+#   2. One command to spin up the full DB environment (`docker compose up -d`)
+#   3. Clean isolation — the DB lives in a container, not installed on your host OS
+#
+# In production, this database would be replaced by a managed service like
+# AWS RDS or Supabase. The docker-compose.yml is a DEV-ONLY artifact.
+# =============================================================================
+
+version: '3.9'
+
+services:
+  # ---------------------------------------------------------------------------
+  # Primary PostgreSQL Database
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine  # Alpine variant = smaller image (~70MB vs ~370MB)
+    container_name: financial_forecaster_db
+    restart: unless-stopped    # Auto-restart on crash, but respect manual `docker stop`
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-forecaster_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-supersecret}
+      POSTGRES_DB: ${POSTGRES_DB:-financial_forecaster_dev}
+    ports:
+      # Map host port 5432 to container port 5432
+      # Format: "HOST:CONTAINER" — we can change the host port if 5432 is taken
+      - '5432:5432'
+    volumes:
+      # Named volume = data persists across `docker compose down` and restarts.
+      # Without this, all your data is destroyed when the container stops.
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      # Docker will wait until Postgres is READY TO ACCEPT CONNECTIONS before
+      # marking the service as healthy. Other services can depend on this.
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-forecaster_user} -d ${POSTGRES_DB:-financial_forecaster_dev}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------
+  # pgAdmin — Web-based GUI for PostgreSQL (DEV TOOL ONLY)
+  # ---------------------------------------------------------------------------
+  # ARCHITECTURE DECISION: We include pgAdmin so you can visually inspect your
+  # tables, run raw SQL, and debug Prisma-generated schemas during development.
+  # This is a massive productivity boost — no need to install a desktop tool.
+  # Access it at: http://localhost:5050
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: financial_forecaster_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@forecaster.dev}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: 'False'  # Single-user mode for local dev
+    ports:
+      - '5050:80'
+    depends_on:
+      postgres:
+        condition: service_healthy  # Wait for Postgres healthcheck to pass
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+
+# =============================================================================
+# Named Volumes
+# Named volumes are managed by Docker itself (stored in /var/lib/docker/volumes)
+# They persist data independently of the container lifecycle.
+# =============================================================================
+volumes:
+  postgres_data:
+    driver: local
+  pgadmin_data:
+    driver: local

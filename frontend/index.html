@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!--
+  ARCHITECTURE DECISION: `class="dark"` on <html> at the HTML level.
+  This prevents a flash of white (FOUC — Flash Of Unstyled Content) that you'd
+  get if you added the class only after React hydrates. The browser reads this
+  class before rendering a single pixel.
+-->
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="AI-Powered Financial Forecaster & Risk Analyzer" />
+    <title>FinSight — Financial Forecaster</title>
+    <!-- Preload Inter font from Google Fonts for crisp typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

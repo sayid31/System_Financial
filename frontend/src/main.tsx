@@ -1,0 +1,16 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './index.css';
+import App from './App';
+
+// React.StrictMode: runs every component twice in development to expose side effects.
+// It has zero cost in production — it's stripped at build time.
+// ALWAYS use StrictMode. If your app breaks under it, that reveals a real bug.
+const root = document.getElementById('root');
+if (!root) throw new Error('#root element not found in index.html');
+
+createRoot(root).render(
+  <StrictMode>
+    <App />
+  </StrictMode>
+);

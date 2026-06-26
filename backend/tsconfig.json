@@ -1,0 +1,33 @@
+{
+  "compilerOptions": {
+    // --- Output ---
+    "outDir": "./dist",
+    "rootDir": "./src",
+
+    // --- Language & Runtime ---
+    // "target": ES2022 enables modern features (async/await, nullish coalescing)
+    // without needing transpilation polyfills. Node 18+ supports this natively.
+    "target": "ES2022",
+    "module": "commonjs",     // Node.js still uses CommonJS by default
+    "lib": ["ES2022"],
+
+    // --- Type Safety (the whole point of TypeScript) ---
+    "strict": true,           // Enables ALL strict checks as a group
+    "noImplicitAny": true,    // Every variable must have an explicit type (no silent `any`)
+    "strictNullChecks": true, // `null` and `undefined` are not assignable to other types
+    "noUncheckedIndexedAccess": true, // array[0] returns T | undefined, not T
+    "noImplicitReturns": true,  // Every code path in a function must return a value
+
+    // --- Module Resolution ---
+    "moduleResolution": "node",
+    "esModuleInterop": true,  // Allows `import express from 'express'` (not `import * as`)
+    "resolveJsonModule": true, // Allows `import pkg from '../package.json'`
+
+    // --- Developer Experience ---
+    "sourceMap": true,        // Source maps for readable stack traces in debugging
+    "skipLibCheck": true,     // Skip type-checking of .d.ts files (huge build speedup)
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "prisma"]
+}

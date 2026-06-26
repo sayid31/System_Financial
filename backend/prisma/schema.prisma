@@ -1,0 +1,127 @@
+// =============================================================================
+// schema.prisma
+// =============================================================================
+// This file is the single source of truth for your database schema.
+// Prisma reads this file and:
+//   1. Generates type-safe TypeScript client code (`prisma generate`)
+//   2. Creates/migrates the actual PostgreSQL tables (`prisma migrate dev`)
+//
+// ARCHITECTURE DECISION: Why Prisma over raw SQL or Sequelize?
+//   - Type-safe: your TypeScript code gets auto-completion for every DB field
+//   - Migration-first: schema changes are versioned in /prisma/migrations/
+//   - Prisma Studio: a free GUI to browse your data during development
+//   - The generated client catches type mismatches at COMPILE time, not runtime
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  // The `env()` function reads DATABASE_URL from your .env file at runtime.
+  // This is the ONLY place the DB connection string lives — not hardcoded.
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// MODEL: Project
+// =============================================================================
+// A Project represents a named business scenario being analyzed. Think of it
+// as a "folder" for financial projections. One business might run 10 different
+// scenarios ("Conservative Q3", "Aggressive Growth", etc.) — those are all
+// separate FinancialProjections under one Project.
+//
+// ARCHITECTURE DECISION: Why separate Project from FinancialProjection?
+//   - Normalization: business metadata (name, description) is stored once,
+//     not duplicated on every calculation run.
+//   - History: you can track HOW a projection evolved over time for one project.
+//   - Future: this structure supports multiple users owning multiple projects
+//     without schema changes (just add a `userId` relation to Project).
+// =============================================================================
+model Project {
+  // ARCHITECTURE DECISION: We use `cuid()` over `autoincrement()` because:
+  //   - CUIDs are URL-safe, globally unique, and don't expose row counts
+  //   - Integer IDs expose your data volume (e.g., invoice #1 vs invoice #10000)
+  //   - CUIDs are safe to share in public URLs (/projects/clzx9ab... not /projects/1)
+  id          String   @id @default(cuid())
+  name        String
+  description String?  // Optional field — the `?` makes it nullable in the DB
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt  // Prisma auto-updates this on every save
+
+  // One Project can have MANY FinancialProjections (one-to-many relation)
+  // This is a VIRTUAL field — it doesn't create a column, it tells Prisma
+  // how to JOIN when you include projections in a query.
+  projections FinancialProjection[]
+
+  @@unique([name])  // Enables upsert-by-name in the service layer
+  @@map("projects") // The actual PostgreSQL table name (snake_case convention)
+}
+
+// =============================================================================
+// MODEL: FinancialProjection
+// =============================================================================
+// A FinancialProjection is ONE calculation run: the inputs the user provided
+// AND the computed outputs we calculated. We store BOTH so we can:
+//   1. Audit what inputs produced what results (compliance, debugging)
+//   2. Display history to the user without recalculating
+//   3. Eventually feed this historical data to the AI model
+//
+// BREAK-EVEN POINT (BEP) MATH:
+//   Contribution Margin (CM) = pricePerUnit - variableCostPerUnit
+//   → CM is the profit from ONE unit after covering its variable cost
+//
+//   BEP (units) = fixedCosts / CM
+//   → At this many units, total revenue exactly covers all costs (profit = 0)
+//
+//   BEP (revenue $) = bepUnits × pricePerUnit
+//   → At this revenue, the business doesn't lose money
+//
+//   ROI = (projectedProfit / initialCapital) × 100
+//   → Return on the initial capital investment, as a percentage
+// =============================================================================
+model FinancialProjection {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  // ---------------------------------------------------------------------------
+  // FOREIGN KEY: Link back to the parent Project
+  // ---------------------------------------------------------------------------
+  // ARCHITECTURE DECISION: `onDelete: Cascade` means if a Project is deleted,
+  // ALL of its projections are automatically deleted too. This maintains
+  // referential integrity — no "orphaned" projections in the DB.
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  // ---------------------------------------------------------------------------
+  // INPUT FIELDS (what the user provides)
+  // ---------------------------------------------------------------------------
+  // We use `Float` (PostgreSQL DOUBLE PRECISION) for financial values.
+  // In a true financial system you'd use `Decimal` to avoid floating-point
+  // rounding errors (0.1 + 0.2 ≠ 0.3 in IEEE 754). For this demo, Float is fine.
+  initialCapital      Float  // The startup/investment capital ($)
+  fixedCosts          Float  // Costs that don't change with output (rent, salaries, $)
+  variableCostPerUnit Float  // Cost to produce ONE unit (materials, labor, $)
+  pricePerUnit        Float  // Selling price of ONE unit ($)
+  projectedUnits      Float? // Optional: how many units the business expects to sell
+
+  // ---------------------------------------------------------------------------
+  // CALCULATED OUTPUT FIELDS (what we compute server-side)
+  // ---------------------------------------------------------------------------
+  // ARCHITECTURE DECISION: We store computed results in the DB, not just inputs.
+  // This is a deliberate trade-off: slight DB storage increase in exchange for:
+  //   - Instant retrieval of historical results (no recalculation on read)
+  //   - Ability to query/filter/sort by calculated values (e.g., "show all
+  //     projections where ROI > 20%") using SQL
+  //   - Auditability: the stored calculation matches what the user saw
+  contributionMargin Float  // pricePerUnit - variableCostPerUnit
+  bepUnits           Float  // fixedCosts / contributionMargin
+  bepRevenue         Float  // bepUnits × pricePerUnit
+
+  projectedRevenue Float? // projectedUnits × pricePerUnit (null if no projectedUnits)
+  projectedProfit  Float? // projectedRevenue - fixedCosts - (variableCostPerUnit × projectedUnits)
+  roi              Float? // (projectedProfit / initialCapital) × 100
+
+  @@map("financial_projections")
+}
